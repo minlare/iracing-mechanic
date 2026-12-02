@@ -23,6 +23,8 @@ npm run dev      # or run from source
 ```
 
 Run iRacing in **borderless windowed** mode so the overlay can sit on top.
+Drag the title bar to move the overlay and drag its edges to resize it; position and size
+(one size per view) are remembered.
 
 | Hotkey | Action |
 | --- | --- |

@@ -4,6 +4,7 @@ import { fingerprint, flattenSetup } from '../src/core/setupFingerprint';
 import { SessionTracker, comboKey, setupLabel } from '../src/core/sessionTracker';
 import { Sim, mockSession, mockSetup } from '../src/core/sim';
 import { formatDelta, formatLapTime, summarise } from '../src/core/stats';
+import { PARAM_TIPS, SYMPTOM_TIPS, tipsForSetup } from '../src/core/tips';
 import { DEFAULT_SETTINGS, type ComboFile, type Settings } from '../src/core/types';
 
 function play(sim: Sim, stored: ComboFile | null = null) {
@@ -299,5 +300,19 @@ describe('helpers', () => {
     expect(comboKey({ carName: 'Porsche 911 GT3 R (992)', trackName: 'Spa', trackConfig: '' })).toBe(
       'porsche-911-gt3-r-992__spa',
     );
+  });
+});
+
+describe('tips', () => {
+  it('offers only the tips whose settings exist on the car', () => {
+    const ids = tipsForSetup(flattenSetup(mockSetup()));
+    expect([...ids].sort()).toEqual(['camber', 'front-arb', 'front-toe', 'pressure', 'rear-arb', 'rear-toe', 'ride-height']);
+  });
+
+  it('has unique ids and complete content', () => {
+    expect(new Set(PARAM_TIPS.map((t) => t.id)).size).toBe(PARAM_TIPS.length);
+    expect(new Set(SYMPTOM_TIPS.map((t) => t.id)).size).toBe(SYMPTOM_TIPS.length);
+    for (const t of PARAM_TIPS) expect(t.more && t.less).toBeTruthy();
+    for (const t of SYMPTOM_TIPS) expect(t.tries.length).toBeGreaterThan(1);
   });
 });

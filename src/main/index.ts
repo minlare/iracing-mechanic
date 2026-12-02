@@ -13,6 +13,10 @@ const MOCK = process.env.IRM_MOCK === '1' || process.argv.includes('--mock');
 const LOG_TYRES = process.env.IRM_LOG_TYRES === '1' || process.argv.includes('--log-tyres');
 
 const SIZES = { compact: { width: 470, height: 132 }, compare: { width: 820, height: 600 } } as const;
+const MIN_SIZES = { compact: { width: 380, height: 110 }, compare: { width: 560, height: 320 } } as const;
+
+/** The size the user last gave this view, or its default. */
+const sizeFor = (view: Settings['view']): { width: number; height: number } => settings.sizes?.[view] ?? SIZES[view];
 const HOTKEYS = { view: 'Control+Shift+M', lock: 'Control+Shift+L', hide: 'Control+Shift+H' } as const;
 
 let win: BrowserWindow | null = null;
@@ -55,11 +59,11 @@ function applySettings(patch: Partial<Settings>): void {
   store.saveSettings(settings);
   if (win) {
     if (settings.view !== before.view) {
-      // A fixed-size window ignores setSize on some platforms unless it is briefly resizable.
-      const { width, height } = SIZES[settings.view];
-      win.setResizable(true);
+      // Each view keeps its own size. Lower the minimum first so a smaller view can shrink.
+      const { width, height } = sizeFor(settings.view);
+      const min = MIN_SIZES[settings.view];
+      win.setMinimumSize(min.width, min.height);
       win.setSize(width, height);
-      win.setResizable(false);
     }
     if (settings.locked !== before.locked) win.setIgnoreMouseEvents(settings.locked, { forward: true });
     if (settings.opacity !== before.opacity) win.setOpacity(settings.opacity);
@@ -69,7 +73,7 @@ function applySettings(patch: Partial<Settings>): void {
 }
 
 function createWindow(): void {
-  const { width, height } = SIZES[settings.view];
+  const { width, height } = sizeFor(settings.view);
   // Drop a saved position that is no longer on any connected display.
   const pos = settings.position;
   const visible =
@@ -80,9 +84,11 @@ function createWindow(): void {
     height,
     ...(visible && pos ? { x: pos.x, y: pos.y } : {}),
     frame: false,
-    transparent: true,
-    resizable: false,
-    hasShadow: false,
+    // Not a transparent window: Windows cannot resize those. See-through comes from `opacity`.
+    backgroundColor: '#101216',
+    resizable: true,
+    minWidth: MIN_SIZES[settings.view].width,
+    minHeight: MIN_SIZES[settings.view].height,
     skipTaskbar: false,
     alwaysOnTop: true,
     opacity: settings.opacity,
@@ -93,6 +99,20 @@ function createWindow(): void {
   // 'screen-saver' keeps the overlay above a borderless-windowed sim.
   win.setAlwaysOnTop(true, 'screen-saver');
   win.setIgnoreMouseEvents(settings.locked, { forward: true });
+
+  // Remember the size per view once the user stops dragging an edge.
+  let resizeTimer: NodeJS.Timeout | null = null;
+  win.on('resize', () => {
+    if (resizeTimer) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (!win) return;
+      const [w, h] = win.getSize();
+      const saved = sizeFor(settings.view);
+      if (saved.width === w && saved.height === h) return;
+      settings = { ...settings, sizes: { ...settings.sizes, [settings.view]: { width: w, height: h } } };
+      store.saveSettings(settings);
+    }, 300);
+  });
 
   win.on('moved', () => {
     if (!win) return;

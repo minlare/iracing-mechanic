@@ -4,10 +4,12 @@ import type { LiveState } from '../core/types';
 import { CompactView } from './CompactView';
 import { CompareView } from './CompareView';
 import { SettingsPanel } from './SettingsPanel';
+import { TipsView } from './TipsView';
 
 export function App() {
   const [state, setState] = useState<LiveState | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [tab, setTab] = useState<'compare' | 'tips'>('compare');
 
   useEffect(() => {
     void window.overlay.getState().then(setState);
@@ -54,7 +56,15 @@ export function App() {
       ) : (
         <>
           {showSettings && <SettingsPanel state={state} />}
-          <CompareView state={state} rows={rows} />
+          <div className="tabs">
+            <button className={tab === 'compare' ? 'active' : ''} onClick={() => setTab('compare')}>
+              Setups
+            </button>
+            <button className={tab === 'tips' ? 'active' : ''} onClick={() => setTab('tips')}>
+              Tips
+            </button>
+          </div>
+          {tab === 'compare' ? <CompareView state={state} rows={rows} /> : <TipsView state={state} />}
           <footer>
             <span className="version">
               {state.update.state === 'ready' ? (

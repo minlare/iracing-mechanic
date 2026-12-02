@@ -130,6 +130,8 @@ export interface Settings {
   view: 'compact' | 'compare';
   locked: boolean;
   position?: { x: number; y: number };
+  /** Window size per view, once the user has resized it. */
+  sizes?: Partial<Record<'compact' | 'compare', { width: number; height: number }>>;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
