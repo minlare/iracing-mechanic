@@ -14,6 +14,7 @@ const api: OverlayApi = {
   updateSettings: (patch) => ipcRenderer.send('update-settings', patch),
   setComboWarmup: (laps) => ipcRenderer.send('combo-warmup', laps),
   openDataFolder: () => ipcRenderer.send('open-data-folder'),
+  installUpdate: () => ipcRenderer.send('install-update'),
   quit: () => ipcRenderer.send('quit'),
 };
 

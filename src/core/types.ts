@@ -152,9 +152,17 @@ export interface CurrentSetup {
   compoundName: string;
 }
 
+/** Where the auto-updater is at. `ready` means the new version installs when the app quits. */
+export type UpdateStatus =
+  | { state: 'idle' | 'checking' | 'current' }
+  | { state: 'downloading' | 'ready'; version: string }
+  | { state: 'error'; message: string };
+
 export interface LiveState {
   connected: boolean;
   mock: boolean;
+  version: string;
+  update: UpdateStatus;
   combo: ComboFile | null;
   current: CurrentSetup | null;
   lastLap: { setupId: string; stintId: string; lap: Lap } | null;

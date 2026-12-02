@@ -56,6 +56,20 @@ export function App() {
           {showSettings && <SettingsPanel state={state} />}
           <CompareView state={state} rows={rows} />
           <footer>
+            <span className="version">
+              {state.update.state === 'ready' ? (
+                <button title="Otherwise it installs when you quit" onClick={() => window.overlay.installUpdate()}>
+                  Restart to update to {state.update.version}
+                </button>
+              ) : state.update.state === 'downloading' ? (
+                `downloading ${state.update.version}…`
+              ) : (
+                <span title={state.update.state === 'error' ? `Update check failed: ${state.update.message}` : undefined}>
+                  v{state.version}
+                  {state.update.state === 'error' ? ' · update check failed' : ''}
+                </span>
+              )}
+            </span>
             {combo ? (
               <>
                 Clean laps only · warm-up {warmupLapsFor(combo, settings)} lap

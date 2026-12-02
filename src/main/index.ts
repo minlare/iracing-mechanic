@@ -2,7 +2,8 @@ import { appendFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { BrowserWindow, Menu, Tray, app, globalShortcut, ipcMain, nativeImage, screen, shell } from 'electron';
 import { SessionTracker } from '../core/sessionTracker';
-import type { LiveState, Settings, TelemetryTick } from '../core/types';
+import type { LiveState, Settings, TelemetryTick, UpdateStatus } from '../core/types';
+import { startUpdater } from './updater';
 import { Store } from './store';
 import { IracingSource } from './telemetry/iracingSource';
 import { MockSource } from './telemetry/mockSource';
@@ -22,11 +23,15 @@ let tracker: SessionTracker;
 let source: TelemetrySource;
 let connected = false;
 let pushQueued = false;
+let update: UpdateStatus = { state: 'idle' };
+let installUpdate: (() => void) | null = null;
 
 function state(): LiveState {
   return {
     connected,
     mock: MOCK,
+    version: app.getVersion(),
+    update,
     combo: tracker.combo,
     current: tracker.current,
     lastLap: tracker.lastLap,
@@ -82,6 +87,7 @@ function createWindow(): void {
     alwaysOnTop: true,
     opacity: settings.opacity,
     title: 'iRacing Mechanic',
+    icon: appIcon(),
     webPreferences: { preload: join(__dirname, '../preload/index.js') },
   });
   // 'screen-saver' keeps the overlay above a borderless-windowed sim.
@@ -100,13 +106,8 @@ function createWindow(): void {
   else void win.loadFile(join(__dirname, '../renderer/index.html'));
 }
 
-function trayIcon(): Electron.NativeImage {
-  // A plain 16x16 amber square; BGRA bitmap.
-  const size = 16;
-  const buf = Buffer.alloc(size * size * 4);
-  for (let i = 0; i < size * size; i++) buf.set([0x1e, 0xa5, 0xf5, 0xff], i * 4);
-  return nativeImage.createFromBitmap(buf, { width: size, height: size });
-}
+/** Works from source and from the packaged app: both keep resources/ beside out/. */
+const appIcon = (): Electron.NativeImage => nativeImage.createFromPath(join(__dirname, '../../resources/icon.png'));
 
 function refreshTray(): void {
   if (!tray) return;
@@ -199,6 +200,7 @@ function registerIpc(): void {
   });
 
   ipcMain.on('open-data-folder', () => void shell.openPath(store.dataDir));
+  ipcMain.on('install-update', () => installUpdate?.());
   ipcMain.on('quit', () => app.quit());
 }
 
@@ -222,7 +224,7 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
 
     try {
-      tray = new Tray(trayIcon());
+      tray = new Tray(appIcon().resize({ width: 16, height: 16 }));
       tray.setToolTip('iRacing Mechanic');
       refreshTray();
     } catch (err) {
@@ -232,6 +234,14 @@ if (!app.requestSingleInstanceLock()) {
     globalShortcut.register(HOTKEYS.view, toggleView);
     globalShortcut.register(HOTKEYS.lock, toggleLock);
     globalShortcut.register(HOTKEYS.hide, toggleVisible);
+
+    // Updates only make sense for an installed build.
+    if (app.isPackaged && !MOCK) {
+      installUpdate = startUpdater((status) => {
+        update = status;
+        pushState();
+      });
+    }
 
     source = MOCK ? new MockSource() : new IracingSource(LOG_TYRES ? tyreLogger(root) : undefined);
     source.start({

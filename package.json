@@ -10,20 +10,32 @@
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "dist": "electron-vite build && electron-builder --win"
+    "dist": "electron-vite build && electron-builder --win",
+    "release": "electron-vite build && electron-builder --win --publish always"
   },
   "build": {
     "appId": "studio.airborne.iracing-mechanic",
     "productName": "iRacing Mechanic",
     "files": [
-      "out/**/*"
+      "out/**/*",
+      "resources/icon.png"
     ],
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "resources/icon.png"
     },
-    "npmRebuild": false
+    "npmRebuild": false,
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "minlare",
+        "repo": "iracing-mechanic",
+        "releaseType": "release"
+      }
+    ]
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "irsdk-node": "^4.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

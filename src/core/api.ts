@@ -10,5 +10,7 @@ export interface OverlayApi {
   /** Per car + track warm-up lap count; null returns to the global default. */
   setComboWarmup(laps: number | null): void;
   openDataFolder(): void;
+  /** Quit and install a downloaded update now, instead of waiting for the next quit. */
+  installUpdate(): void;
   quit(): void;
 }

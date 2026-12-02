@@ -86,3 +86,5 @@ input, select { background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); b
 .settings label { display: flex; align-items: center; gap: 6px; color: var(--muted); }
 .settings input[type='number'] { width: 56px; color: var(--text); }
 footer { padding: 5px 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+footer .version { float: right; margin-left: 12px; }
+footer .version button { padding: 0 6px; color: var(--accent); }

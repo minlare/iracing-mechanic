@@ -35,6 +35,22 @@ The tray icon has the same actions plus "Open data folder".
 Start with `--log-tyres` to write `tyre-log.csv` (tyre carcass temperatures once a second) next to
 the settings file. It exists to check whether iRacing updates tyre temperatures while on track.
 
+## Updates and releases
+
+Installed copies check GitHub Releases on start and every few hours, download a newer version in
+the background, and install it when the app quits. The comparison view's footer shows the current
+version, and a "Restart to update" button once a download is ready. Nothing restarts by itself.
+
+To publish a version:
+
+```
+npm version patch        # or minor / major: bumps package.json and creates the tag
+git push --follow-tags
+```
+
+The tag triggers `.github/workflows/release.yml`, which builds the installer on Windows and
+publishes it as a release. Builds are unsigned, so Windows SmartScreen warns on a first install.
+
 ## Development (any OS)
 
 ```
