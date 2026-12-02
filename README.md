@@ -6,6 +6,9 @@ so you can see which setup is actually faster.
 - Detects every setup change made in the iRacing garage and starts a new group for it.
   Several edits in one garage visit count as one setup. A setup is only saved once a lap is completed on it.
 - Starts a new stint whenever tyres are changed, and keeps tyre compounds apart.
+- Records a lap only if the track was fully dry for the whole lap and the car is on dry tyres.
+  At any other iRacing wetness level (mostly dry through extremely wet), or on wet tyres, laps are
+  ignored and the overlay says recording is off.
 - Averages only representative laps. Excluded automatically: out-laps and pit laps, off-tracks,
   incidents, tyre warm-up laps (first N flying laps of a stint), and laps slower than that setup's
   best by more than a cutoff (default 3%). Click any lap to include or exclude it by hand.

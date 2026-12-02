@@ -1,7 +1,7 @@
 import { Sim, mockSession, type SimEvent } from '../../core/sim';
 import type { TelemetryHandlers, TelemetrySource } from './source';
 
-/** A practice session with three setups, a tyre change and a few spoiled laps. */
+/** A practice session with three setups, a tyre change, a few spoiled laps and rain at the end. */
 function script(): SimEvent[] {
   const sim = new Sim()
     .session(mockSession())
@@ -31,7 +31,10 @@ function script(): SimEvent[] {
     .pitIn()
     .changeTyres()
     .outLap(80)
-    .laps(61.3, 60.49, 60.58, 60.44);
+    .laps(61.3, 60.49, 60.58, 60.44)
+    // Rain arrives mid-stint: these laps are ignored.
+    .wetness(3)
+    .laps(62.9, 63.2);
   return sim.events;
 }
 

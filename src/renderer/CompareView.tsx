@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
 import { MIN_CONFIDENT_LAPS, formatDelta, formatLapTime, type SetupSummary } from '../core/stats';
-import type { LiveState } from '../core/types';
+import { notRecordingReason, type LiveState } from '../core/types';
 import { SetupDetail } from './SetupDetail';
 
 export function CompareView({ state, rows }: { state: LiveState; rows: SetupSummary[] }) {
@@ -10,14 +10,22 @@ export function CompareView({ state, rows }: { state: LiveState; rows: SetupSumm
   if (!combo) {
     return <div className="empty">{state.connected ? 'Waiting for the car to load…' : 'Waiting for iRacing…'}</div>;
   }
+  const blocked = current ? notRecordingReason(current.trackWetness, current.compoundName) : null;
   if (rows.length === 0) {
-    return <div className="empty">No laps on this car and track yet. Complete a lap and it shows up here.</div>;
+    return (
+      <div className="empty">
+        {blocked
+          ? `${blocked}: lap times are not being recorded.`
+          : 'No laps on this car and track yet. Complete a lap and it shows up here.'}
+      </div>
+    );
   }
 
   const multiCompound = new Set(rows.map((r) => r.compound)).size > 1;
 
   return (
     <div className="compare">
+      {blocked && <div className="notice wet">{blocked}: lap times are not being recorded.</div>}
       {current?.pending && (
         <div className="notice">New setup on the car. It is saved once you complete a lap on it.</div>
       )}
@@ -34,7 +42,9 @@ export function CompareView({ state, rows }: { state: LiveState; rows: SetupSumm
         <tbody>
           {rows.map((row) => {
             const isCurrent = current?.id === row.setupId && current.compound === row.compound;
-            const fastest = row.averageDelta === 0 && !row.lowConfidence;
+            // "Fastest" only means something when another setup ran on the same tyre compound.
+            const hasPeers = rows.some((r) => r !== row && r.compound === row.compound);
+            const fastest = hasPeers && row.averageDelta === 0 && !row.lowConfidence;
             return (
               <Fragment key={row.key}>
                 <tr
@@ -49,7 +59,7 @@ export function CompareView({ state, rows }: { state: LiveState; rows: SetupSumm
                   </td>
                   <td>
                     {formatLapTime(row.best)}
-                    {row.bestDelta === 0 && row.best !== null && rows.length > 1 && <span className="star" title="Fastest lap">★</span>}
+                    {row.bestDelta === 0 && row.best !== null && hasPeers && <span className="star" title="Fastest lap">★</span>}
                   </td>
                   <td
                     className={row.lowConfidence ? 'dim' : ''}
@@ -58,7 +68,7 @@ export function CompareView({ state, rows }: { state: LiveState; rows: SetupSumm
                     {formatLapTime(row.average)}
                   </td>
                   <td className={fastest ? 'good' : row.lowConfidence ? 'dim' : ''}>
-                    {row.average === null ? '–' : fastest ? 'fastest' : formatDelta(row.averageDelta)}
+                    {row.average === null || !hasPeers ? '–' : fastest ? 'fastest' : formatDelta(row.averageDelta)}
                   </td>
                   <td className={row.lowConfidence ? 'dim' : ''}>
                     {row.counted}

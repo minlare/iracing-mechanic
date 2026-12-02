@@ -4,6 +4,8 @@ export interface CompletedLap {
   lapNumber: number;
   time: number;
   flags: LapFlag[];
+  /** Wettest the track was at any point in the lap (iRacing scale). */
+  trackWetness: number;
   /** Tick taken at the start of the lap, for fuel and conditions. */
   startTick: TelemetryTick;
 }
@@ -20,9 +22,11 @@ export class LapTracker {
   private prev: TelemetryTick | null = null;
   private lapStart: TelemetryTick | null = null;
   private flags = new Set<LapFlag>(['first-lap']);
+  private wetness = 0;
   private awaiting: {
     lapNumber: number;
     flags: LapFlag[];
+    trackWetness: number;
     startTick: TelemetryTick;
     previousTime: number;
     crossedAt: number;
@@ -43,7 +47,13 @@ export class LapTracker {
     if (this.awaiting) {
       const w = this.awaiting;
       if (tick.lapLastLapTime > 0 && tick.lapLastLapTime !== w.previousTime) {
-        completed = { lapNumber: w.lapNumber, time: tick.lapLastLapTime, flags: w.flags, startTick: w.startTick };
+        completed = {
+          lapNumber: w.lapNumber,
+          time: tick.lapLastLapTime,
+          flags: w.flags,
+          trackWetness: w.trackWetness,
+          startTick: w.startTick,
+        };
         this.awaiting = null;
       } else if (tick.sessionTime - w.crossedAt > LAP_TIME_WAIT_S) {
         // iRacing never published a time: record our own measurement, marked invalid.
@@ -53,6 +63,7 @@ export class LapTracker {
             lapNumber: w.lapNumber,
             time: Number(measured.toFixed(3)),
             flags: [...w.flags, 'invalid'],
+            trackWetness: w.trackWetness,
             startTick: w.startTick,
           };
         }
@@ -62,14 +73,22 @@ export class LapTracker {
 
     if (tick.lapCompleted > prev.lapCompleted && this.lapStart) {
       const flags = [...this.flags];
+      const trackWetness = this.wetness;
       const published = tick.lapLastLapTime > 0 && tick.lapLastLapTime !== prev.lapLastLapTime;
       if (published && !completed) {
         // The official time arrived in the same sample as the line crossing.
-        completed = { lapNumber: tick.lapCompleted, time: tick.lapLastLapTime, flags, startTick: this.lapStart };
+        completed = {
+          lapNumber: tick.lapCompleted,
+          time: tick.lapLastLapTime,
+          flags,
+          trackWetness,
+          startTick: this.lapStart,
+        };
       } else {
         this.awaiting = {
           lapNumber: tick.lapCompleted,
           flags,
+          trackWetness,
           startTick: this.lapStart,
           previousTime: prev.lapLastLapTime,
           crossedAt: tick.sessionTime,
@@ -77,6 +96,7 @@ export class LapTracker {
       }
       this.lapStart = tick;
       this.flags = new Set();
+      this.wetness = 0;
     }
 
     this.observe(prev, tick);
@@ -84,6 +104,7 @@ export class LapTracker {
   }
 
   private observe(prev: TelemetryTick, tick: TelemetryTick): void {
+    this.wetness = Math.max(this.wetness, tick.trackWetness);
     if (tick.onPitRoad) this.flags.add('pit');
     if (tick.trackSurface === TrackSurface.OffTrack) this.flags.add('off-track');
     if (tick.incidentCount > prev.incidentCount) this.flags.add('incident');

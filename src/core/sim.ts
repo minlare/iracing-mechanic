@@ -64,7 +64,7 @@ export function mockSession(setup: MockSetupOptions = {}): SessionSnapshot {
     trackConfig: 'Full Course',
     sessionTypes: { 0: 'Practice' },
     setupFileName: 'baseline.sto',
-    compoundNames: { 0: 'Dry', 1: 'Wet' },
+    compoundNames: { 0: 'Hard', 1: 'Soft', 2: 'Wet' },
     carSetup: mockSetup(setup),
   };
 }
@@ -178,6 +178,12 @@ export class Sim {
   /** Change tyres during a pit stop without leaving the car. */
   changeTyres(compound = this.state.tireCompound): this {
     this.run(3, { tireSetsUsed: this.state.tireSetsUsed + 1, tireCompound: compound });
+    return this;
+  }
+
+  /** Change the track wetness (iRacing scale: 1 dry … 7 extremely wet). */
+  wetness(level: number): this {
+    this.emit({ trackWetness: level });
     return this;
   }
 

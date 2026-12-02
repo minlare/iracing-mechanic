@@ -2,6 +2,8 @@ import { LapTracker, type CompletedLap } from './lapTracker';
 import { fingerprint, flattenSetup, hasSettings } from './setupFingerprint';
 import {
   TrackSurface,
+  isDryTrack,
+  isWetTyre,
   type ComboFile,
   type CurrentSetup,
   type Lap,
@@ -92,6 +94,7 @@ export class SessionTracker {
         stintId: null,
         compound: this.prev?.tireCompound ?? 0,
         compoundName: this.compoundName(this.prev?.tireCompound ?? 0),
+        trackWetness: this.prev?.trackWetness ?? 0,
       };
     } else {
       this.current.fileName = snapshot.setupFileName;
@@ -103,6 +106,12 @@ export class SessionTracker {
     const prev = this.prev;
     this.prev = tick;
     if (!this.current || !this.combo) return;
+
+    // The UI only needs to know when the track stops or starts being dry, and which level it is at.
+    if (tick.trackWetness !== this.current.trackWetness) {
+      this.current.trackWetness = tick.trackWetness;
+      this.deps.onChange();
+    }
 
     if (!tick.isOnTrack) {
       if (this.stint) {
@@ -163,6 +172,9 @@ export class SessionTracker {
 
   /** First completed lap on a setup creates its record; first lap of a stint attaches the stint. */
   private recordLap(completed: CompletedLap): void {
+    // Only laps on a fully dry track and dry tyres are comparable; anything else is not recorded at all.
+    if (!isDryTrack(completed.trackWetness) || isWetTyre(this.stint!.compoundName)) return;
+
     const combo = this.combo!;
     const current = this.current!;
     const stint = this.stint!;
@@ -190,7 +202,7 @@ export class SessionTracker {
       fuel: Number(start.fuelLevel.toFixed(2)),
       trackTemp: Number(start.trackTemp.toFixed(1)),
       airTemp: Number(start.airTemp.toFixed(1)),
-      trackWetness: start.trackWetness,
+      trackWetness: completed.trackWetness,
       at: this.now().toISOString(),
     };
     stint.laps.push(lap);

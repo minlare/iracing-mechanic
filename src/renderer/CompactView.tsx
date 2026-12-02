@@ -1,6 +1,6 @@
 import { diffSetups } from '../core/setupDiff';
 import { formatDelta, formatLapTime, type SetupSummary } from '../core/stats';
-import type { LiveState } from '../core/types';
+import { notRecordingReason, type LiveState } from '../core/types';
 
 export function CompactView({ state, rows }: { state: LiveState; rows: SetupSummary[] }) {
   const { current, combo, lastLap } = state;
@@ -8,6 +8,7 @@ export function CompactView({ state, rows }: { state: LiveState; rows: SetupSumm
     return <div className="empty">{state.connected ? 'Waiting for the car to load…' : 'Waiting for iRacing…'}</div>;
   }
 
+  const blocked = notRecordingReason(current.trackWetness, current.compoundName);
   const row = rows.find((r) => r.setupId === current.id && r.compound === current.compound);
   const setup = combo.setups.find((s) => s.id === current.id);
   const previous = combo.setups[combo.setups.length - 1];
@@ -21,6 +22,11 @@ export function CompactView({ state, rows }: { state: LiveState; rows: SetupSumm
         <span className="badge">{setup?.label ?? 'NEW'}</span>
         <span className="name">{setup?.name ?? (current.fileName || 'Unnamed setup')}</span>
         {current.compoundName && <span className="tag">{current.compoundName}</span>}
+        {blocked && (
+          <span className="tag wet" title={`${blocked}. Lap times are only recorded on a fully dry track with dry tyres.`}>
+            {blocked.startsWith('Track') ? 'Track not dry' : 'Wet tyres'} · not recording
+          </span>
+        )}
         {current.pending && (
           <span className="muted">
             new setup

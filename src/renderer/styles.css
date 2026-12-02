@@ -107,3 +107,5 @@ footer .version button { padding: 0 6px; color: var(--accent); }
 .dir.up { color: var(--accent); }
 .dir.down { color: #6fb1ff; }
 .tips-foot { margin: 0; padding: 6px 10px; font-size: 11px; }
+
+.notice.wet, .tag.wet { color: #6fb1ff; background: rgba(111, 177, 255, 0.14); }

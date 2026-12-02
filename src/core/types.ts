@@ -9,6 +9,45 @@ export const TrackSurface = {
   OnTrack: 3,
 } as const;
 
+/** iRacing's track wetness scale (irsdk_TrackWetness), index = telemetry value. */
+export const WETNESS_NAMES = [
+  'Unknown',
+  'Dry',
+  'Mostly dry',
+  'Very lightly wet',
+  'Lightly wet',
+  'Moderately wet',
+  'Very wet',
+  'Extremely wet',
+] as const;
+
+/**
+ * Lap times are only recorded on a completely dry track: iRacing's "Dry" level,
+ * or "Unknown" for sessions that report no wetness at all.
+ */
+export function isDryTrack(wetness: number): boolean {
+  return wetness <= 1;
+}
+
+/** Wet-weather tyres, going by the compound name iRacing reports. An unnamed compound counts as dry. */
+export function isWetTyre(compoundName: string): boolean {
+  return /wet|rain/i.test(compoundName);
+}
+
+/**
+ * Why lap times are not being recorded right now, or null when they are.
+ * A lap only counts when the track is fully dry for the whole lap and the car is on dry tyres.
+ */
+export function notRecordingReason(trackWetness: number, compoundName: string): string | null {
+  if (!isDryTrack(trackWetness)) return `Track is not dry (${wetnessName(trackWetness).toLowerCase()})`;
+  if (isWetTyre(compoundName)) return 'Wet tyres fitted';
+  return null;
+}
+
+export function wetnessName(wetness: number): string {
+  return WETNESS_NAMES[wetness] ?? 'Unknown';
+}
+
 /** One telemetry sample, reduced to what the tracker needs. */
 export interface TelemetryTick {
   sessionTime: number;
@@ -152,6 +191,8 @@ export interface CurrentSetup {
   stintId: string | null;
   compound: number;
   compoundName: string;
+  /** Latest track wetness seen (iRacing scale). */
+  trackWetness: number;
 }
 
 /** Where the auto-updater is at. `ready` means the new version installs when the app quits. */

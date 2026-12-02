@@ -5,7 +5,7 @@ import { SessionTracker, comboKey, setupLabel } from '../src/core/sessionTracker
 import { Sim, mockSession, mockSetup } from '../src/core/sim';
 import { formatDelta, formatLapTime, summarise } from '../src/core/stats';
 import { PARAM_TIPS, SYMPTOM_TIPS, tipsForSetup } from '../src/core/tips';
-import { DEFAULT_SETTINGS, type ComboFile, type Settings } from '../src/core/types';
+import { DEFAULT_SETTINGS, isDryTrack, notRecordingReason, type ComboFile, type Settings } from '../src/core/types';
 
 function play(sim: Sim, stored: ComboFile | null = null) {
   const saves: ComboFile[] = [];
@@ -68,7 +68,7 @@ describe('session tracker', () => {
     expect(stint.laps[0].flags).toEqual(['first-lap', 'pit']);
     expect(stint.laps[1].flags).toEqual([]);
     expect(stint.laps[1].trackTemp).toBe(31);
-    expect(stint.compoundName).toBe('Dry');
+    expect(stint.compoundName).toBe('Hard');
     expect(stint.pitTyreTemps?.LF).toEqual([85, 82, 80]);
   });
 
@@ -170,7 +170,7 @@ describe('session tracker', () => {
       .laps(68.2);
     const { combo } = play(sim);
     const stints = combo.setups[0].stints;
-    expect(stints.map((s) => s.compoundName)).toEqual(['Dry', 'Wet']);
+    expect(stints.map((s) => s.compoundName)).toEqual(['Hard', 'Soft']);
     expect(stints[1].laps[0].flags).toContain('first-lap');
     // The in-lap is cut short by the tyre change and never recorded.
     expect(stints[0].laps).toHaveLength(3);
@@ -282,9 +282,68 @@ describe('stats', () => {
       .laps(69, 68.2, 68.4);
     const rows = summarise(play(sim).combo, settings());
     expect(rows.map((r) => [r.compoundName, r.best, r.bestDelta])).toEqual([
-      ['Dry', 60.4, 0],
-      ['Wet', 68.2, 0],
+      ['Hard', 60.4, 0],
+      ['Soft', 68.2, 0],
     ]);
+  });
+});
+
+describe('track conditions', () => {
+  it('treats only Dry and Unknown as a dry track', () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map(isDryTrack)).toEqual([true, true, false, false, false, false, false, false]);
+  });
+
+  it('ignores laps once the track is anything but completely dry', () => {
+    const sim = new Sim()
+      .session(mockSession())
+      .enterCar()
+      .outLap()
+      .laps(61, 60.4)
+      .lap(60.5)
+      .wetness(2) // "Mostly dry" from here: these two laps are ignored
+      .laps(60.9, 61.4)
+      .wetness(1) // dries just after the line, so the lap that began damp is ignored too
+      .laps(60.6, 60.3);
+    const { combo, tracker } = play(sim);
+    expect(combo.setups[0].stints[0].laps.map((l) => l.time)).toEqual([95, 61, 60.4, 60.5, 60.3]);
+    expect(tracker.current?.trackWetness).toBe(1);
+  });
+
+  it('ignores laps on wet tyres even when the track is dry', () => {
+    const sim = new Sim()
+      .session(mockSession())
+      .enterCar()
+      .outLap()
+      .laps(61, 60.4)
+      .pitIn()
+      .changeTyres(2)
+      .outLap()
+      .laps(66, 65.2)
+      .pitIn()
+      .changeTyres(0)
+      .outLap()
+      .laps(61, 60.2);
+    const { combo, tracker } = play(sim);
+    const stints = combo.setups[0].stints;
+    expect(stints.map((s) => s.compoundName)).toEqual(['Hard', 'Hard']);
+    expect(stints.map((s) => s.laps.length)).toEqual([3, 3]);
+    expect(tracker.current?.compoundName).toBe('Hard');
+  });
+
+  it('explains why recording is off', () => {
+    expect(notRecordingReason(1, 'Hard')).toBeNull();
+    expect(notRecordingReason(0, '')).toBeNull();
+    expect(notRecordingReason(3, 'Hard')).toBe('Track is not dry (very lightly wet)');
+    expect(notRecordingReason(1, 'Wet')).toBe('Wet tyres fitted');
+  });
+
+  it('does not store a setup that has only been driven on a wet track', () => {
+    const sim = new Sim().session(mockSession()).wetness(5).enterCar().outLap().laps(70, 69.2, 69.4);
+    const { combo, saves, tracker } = play(sim);
+    expect(combo.setups).toHaveLength(0);
+    expect(saves).toHaveLength(0);
+    expect(tracker.current).toMatchObject({ pending: true, trackWetness: 5 });
+    expect(tracker.lastLap).toBeNull();
   });
 });
 
