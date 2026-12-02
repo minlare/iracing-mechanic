@@ -51,7 +51,7 @@ git push --follow-tags
 ```
 
 The tag triggers `.github/workflows/release.yml`, which builds the installer on Windows and
-publishes it as a release. Builds are unsigned, so Windows SmartScreen warns on a first install.
+publishes it as a release, together with the `latest.yml` that installed copies read. Builds are unsigned, so Windows SmartScreen warns on a first install.
 
 ## Development (any OS)
 

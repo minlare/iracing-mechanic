@@ -28,6 +28,14 @@ jobs:
             exit 1
           fi
       - run: npm test
-      - run: npm run release
+      - run: npm run dist
+      # One step creates the release and uploads everything. Letting electron-builder
+      # publish raced two uploads and created two releases for the same tag.
+      - name: Publish the release
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/*.exe dist/*.exe.blockmap dist/latest.yml \
+            --title "${GITHUB_REF_NAME#v}" --generate-notes

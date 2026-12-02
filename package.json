@@ -10,8 +10,7 @@
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "dist": "electron-vite build && electron-builder --win",
-    "release": "electron-vite build && electron-builder --win --publish always"
+    "dist": "electron-vite build && electron-builder --win --publish never"
   },
   "build": {
     "appId": "studio.airborne.iracing-mechanic",
@@ -32,7 +31,10 @@
         "repo": "iracing-mechanic",
         "releaseType": "release"
       }
-    ]
+    ],
+    "nsis": {
+      "artifactName": "iRacing-Mechanic-Setup-${version}.${ext}"
+    }
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
